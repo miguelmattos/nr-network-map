@@ -1,6 +1,6 @@
 {
   "schemaType": "LAUNCHER",
-  "id": "network-map",
+  "id": "network-map-launcher",
   "displayName": "Mapa da Rede",
   "description": "Mapa de rede com auto-discovery (Kubernetes + SNMP)",
   "rootNerdletId": "network-map"

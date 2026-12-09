@@ -21,17 +21,36 @@ const ICON = {
   site: '🏢', router: '⛁', switch: '⇋', firewall: '🛡', lb: '⚖', wifi: '📶', power: '🔋', printer: '🖨', server: '🖥', storage: '💾', device: '●',
 };
 
-const style = [
+// O NR One pode estar no tema claro ou escuro: decide pela cor de fundo da página.
+export function isDarkTheme() {
+  try {
+    const m = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
+    if (!m) return false;
+    const [r, g, b] = m.map(Number);
+    return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+  } catch (e) {
+    return false;
+  }
+}
+
+const makeStyle = dark => {
+  const T = dark
+    ? { bg: '#1c262c', fg: '#e3eaee', muted: '#93a4ae', edge: '#4a5a63', textBg: '#10181d', on: '#16352a', idle: '#3a2f14', off: '#232c31' }
+    : { bg: '#ffffff', fg: C.fg, muted: C.muted, edge: '#c9d3d9', textBg: '#ffffff', on: '#e8f6ee', idle: '#fbf1dc', off: '#eef1f3' };
+  return baseStyle(T);
+};
+
+const baseStyle = T => [
   { selector: 'node', style: {
-    'background-color': '#fff', 'border-width': 2, 'border-color': ele => C[ele.data('status')] || C.na,
-    label: 'data(label)', 'font-size': 11, 'font-family': 'Segoe UI, system-ui, sans-serif', color: C.fg,
+    'background-color': T.bg, 'border-width': 2, 'border-color': ele => C[ele.data('status')] || C.na,
+    label: 'data(label)', 'font-size': 11, 'font-family': 'Segoe UI, system-ui, sans-serif', color: T.fg,
     'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'ellipsis', 'text-max-width': 120,
     width: 30, height: 30, shape: 'round-rectangle',
   } },
   { selector: 'node[icon]', style: { label: ele => `${ele.data('icon')} ${ele.data('label')}` } },
-  { selector: 'node[status = "online"]', style: { 'background-color': '#e8f6ee' } },
-  { selector: 'node[status = "idle"]', style: { 'background-color': '#fbf1dc' } },
-  { selector: 'node[status = "offline"]', style: { 'background-color': '#eef1f3', opacity: 0.7 } },
+  { selector: 'node[status = "online"]', style: { 'background-color': T.on } },
+  { selector: 'node[status = "idle"]', style: { 'background-color': T.idle } },
+  { selector: 'node[status = "offline"]', style: { 'background-color': T.off, opacity: 0.7 } },
   { selector: 'node[status = "na"]', style: { 'border-style': 'dashed' } },
   { selector: 'node[cat = "pod"]', style: { shape: 'ellipse', width: 18, height: 18, 'font-size': 9 } },
   { selector: 'node[cat = "service"], node[cat = "ingress"]', style: { shape: 'diamond', width: 24, height: 24 } },
@@ -43,7 +62,7 @@ const style = [
     padding: 14, shape: 'round-rectangle',
   } },
   { selector: 'node:selected', style: { 'border-color': C.accent, 'border-width': 4 } },
-  { selector: 'edge', style: { width: 1.5, 'line-color': '#c9d3d9', 'curve-style': 'bezier', 'target-arrow-shape': 'none', 'font-size': 9, color: C.muted, 'text-rotation': 'autorotate', 'text-background-color': '#fff', 'text-background-opacity': 0.8, 'text-background-padding': 1 } },
+  { selector: 'edge', style: { width: 1.5, 'line-color': T.edge, 'curve-style': 'bezier', 'target-arrow-shape': 'none', 'font-size': 9, color: T.muted, 'text-rotation': 'autorotate', 'text-background-color': T.textBg, 'text-background-opacity': 0.8, 'text-background-padding': 1 } },
   { selector: 'edge[kind = "link"]', style: { width: 3, 'line-color': C.gig, label: 'data(label)' } },
   { selector: 'edge[kind = "link"][speed < 1000]', style: { 'line-color': C.slow, 'line-style': 'dashed' } },
   { selector: 'edge[kind = "selects"]', style: { 'line-color': C.k8s, 'target-arrow-shape': 'triangle', 'target-arrow-color': C.k8s, 'arrow-scale': 0.7, width: 1.2 } },
@@ -73,7 +92,7 @@ export default function Topology({ graph, selected, onSelect, showRunsOn, layout
   const lastLayout = useRef(null);
 
   useEffect(() => {
-    cy.current = cytoscape({ container: box.current, style, wheelSensitivity: 0.2, minZoom: 0.1, maxZoom: 3 });
+    cy.current = cytoscape({ container: box.current, style: makeStyle(isDarkTheme()), wheelSensitivity: 0.2, minZoom: 0.1, maxZoom: 3 });
     return () => cy.current && cy.current.destroy();
   }, []);
 

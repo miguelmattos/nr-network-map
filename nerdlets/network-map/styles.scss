@@ -3,8 +3,13 @@
   --fg: #17232b; --muted: #5b6b75; --line: #c9d3d9; --panel: #fff; --hover: #e8f1f3;
   --accent: #0f6e7a; --on: #2f9e5b; --idle: #c98a12; --off: #9aa7af; --slow: #c2410c;
   --mono: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  &.dark {
+    --fg: #e3eaee; --muted: #93a4ae; --line: #2c3b44; --panel: #172229; --hover: #1f2f38;
+    --accent: #4fb7c4; --on: #4fd18a; --idle: #f0b23a; --off: #5d6c75; --slow: #fb923c;
+  }
   color: var(--fg);
   padding: 16px 20px 40px;
+  select { width: auto; max-width: 320px; }
   display: grid;
   gap: 14px;
   font-size: 14px;

@@ -61,8 +61,16 @@ npm install
 nr1 nerdpack:serve
 ```
 
-Abra https://one.newrelic.com/?nerdpacks=local e procure o launcher **Mapa da Rede** em Apps.
+Abra o launcher direto:
+https://one.newrelic.com/launcher/c267afbb-a18a-4688-a9cf-c2afabab19a9.network-map-launcher?nerdpacks=local
+e escolha a conta no seletor do topo do mapa.
 Sem dados reais na conta escolhida, cada fonte mostra dados de **exemplo** (borda pontilhada e selo "exemplo").
+
+Dicas (aprendidas na primeira execução):
+- O UUID do Nerdpack precisa ser gerado pelo `nr1` (`nr1 nerdpack:uuid -g`), não à mão.
+- O id do launcher (`network-map-launcher`) tem de ser diferente do id do nerdlet (`network-map`); com o mesmo id o build junta os dois e o nerdlet fica sem JS.
+- O servidor local responde em `https://<sid>.nr-local.net:9973` (certificado Let's Encrypt válido), não em `localhost`. Use um navegador comum (Chrome/Edge) logado com o mesmo usuário da API key do perfil; navegadores embutidos que bloqueiam acesso a endereços locais não carregam o Nerdpack.
+- `npm test` roda o teste da descoberta com os dados de exemplo, sem precisar do nr1.
 
 ## Coletores (para ter dados reais)
 
@@ -92,6 +100,7 @@ Sem dados reais na conta escolhida, cada fonte mostra dados de **exemplo** (bord
 
 ```
 nerdlets/network-map/   entrada do nerdlet (index.js, nr1.json, styles.scss)
-launchers/network-map/  launcher em Apps
+launchers/network-map-launcher/  launcher em Apps
+scripts/test-discovery.mjs       teste da descoberta (npm test)
 src/                    código do mapa (ver Arquitetura)
 ```

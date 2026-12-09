@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { AccountPicker } from 'nr1';
-import Topology from './Topology';
+import Topology, { isDarkTheme } from './Topology';
 import DetailPanel from './DetailPanel';
 import { discoverAll, saveOverride } from './sources';
 import { applyOverrides, STATUS, summarize } from './model';
@@ -22,6 +22,7 @@ export default function NetworkMap({ accountId, onAccountChange }) {
   const [showRunsOn, setShowRunsOn] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
   const busyRef = useRef(false);
+  const [dark] = useState(isDarkTheme);
 
   const refresh = useCallback(async () => {
     if (busyRef.current) return;
@@ -79,7 +80,7 @@ export default function NetworkMap({ accountId, onAccountChange }) {
   const parentName = id => { const p = graph.nodes.find(n => n.id === id); return p ? p.name : ''; };
 
   return (
-    <div className="netmap">
+    <div className={`netmap${dark ? ' dark' : ''}`}>
       <header>
         <div>
           <h1>Mapa da Rede</h1>

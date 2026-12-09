@@ -1,6 +1,6 @@
 {
-    "schemaType": "NERDPACK",
-    "id": "0bd8e303-b0c5-4896-a548-2e9331939d90",
-    "displayName": "Mapa da Rede",
-    "description": "Mapa de rede com auto-discovery: Kubernetes (integracao NR) e on-prem (SNMP via ktranslate)"
+  "schemaType": "NERDPACK",
+  "id": "c267afbb-a18a-4688-a9cf-c2afabab19a9",
+  "displayName": "Mapa da Rede",
+  "description": "Mapa de rede com auto-discovery: Kubernetes (integracao NR) e on-prem (SNMP via ktranslate)"
 }

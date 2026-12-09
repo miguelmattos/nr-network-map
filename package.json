@@ -8,7 +8,7 @@
         "test": "node scripts/test-discovery.mjs"
     },
     "nr1": {
-        "uuid": "0bd8e303-b0c5-4896-a548-2e9331939d90"
+        "uuid": "c267afbb-a18a-4688-a9cf-c2afabab19a9"
     },
     "dependencies": {
         "cytoscape": "^3.30.0",
