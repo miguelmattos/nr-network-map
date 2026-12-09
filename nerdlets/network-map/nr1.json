@@ -1,0 +1,6 @@
+{
+  "schemaType": "NERDLET",
+  "id": "network-map",
+  "displayName": "Mapa da Rede",
+  "description": "Topologia de Kubernetes e rede on-prem"
+}
