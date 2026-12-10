@@ -1,0 +1,4 @@
+lab/**/*.sh text eol=lf
+lab/**/*.py text eol=lf
+lab/**/*.yaml text eol=lf
+lab/**/Dockerfile text eol=lf

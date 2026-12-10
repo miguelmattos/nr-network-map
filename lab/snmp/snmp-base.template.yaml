@@ -1,0 +1,34 @@
+# Modelo do snmp-base.yaml do ktranslate para o laboratório.
+# O up.sh troca ${SNMP_COMMUNITY} pela community local (de /root/.nr-lab/env) e grava em /root/.nr-lab/snmp-base.yaml.
+# Com -snmp_discovery_on_start, o ktranslate varre discovery.cidrs e preenche "devices" nesse arquivo (fora do repo).
+devices: {}
+trap: {}
+discovery:
+  cidrs:
+    - 172.30.0.0/27
+  ignore_list:
+    - 172.30.0.1        # gateway da rede Docker
+  ports:
+    - 161
+  default_communities:
+    - "${SNMP_COMMUNITY}"
+  use_snmp_v1: false
+  default_v3: null
+  add_devices: true
+  add_mibs: true
+  threads: 4
+  replace_devices: true
+  check_all_ips: true
+  no_dedup_engine_id: false
+  debug: false
+global:
+  poll_time_sec: 60
+  drop_if_outside_poll: false
+  mib_profile_dir: /etc/ktranslate/profiles
+  mibs_db: /etc/ktranslate/mibs.db
+  mibs_enabled:
+    - IF-MIB
+    - LLDP-MIB
+  timeout_ms: 3000
+  retries: 0
+  global_v3: null

@@ -48,8 +48,19 @@ export function mockK8s(now = Date.now()) {
 
 export function mockSnmp(now = Date.now()) {
   const dev = (name, provider, ip, site, min = 0.5, sysDescr) => ({ facet: [name], ts: ago(now, min), ip, provider, site, sysDescr });
-  const nb = (a, b, localPort, remotePort, speed) => ({ facet: [a, localPort], ts: ago(now, 1), remote: b, remotePort, speed });
+  // Mesmo formato do ktranslate: vizinho por Index "0.<porta>.1", nome da porta local e velocidade em consultas à parte.
+  const localPorts = [];
+  const ifaces = [];
+  const nPorts = {};
+  const nb = (a, b, localPort, remotePort, speed) => {
+    const num = (nPorts[a] = (nPorts[a] || 0) + 1);
+    localPorts.push({ facet: [a, String(num)], port: localPort });
+    ifaces.push({ facet: [a, localPort], speed });
+    return { facet: [a, `0.${num}.1`], ts: ago(now, 1), remote: b, remotePort };
+  };
   return {
+    localPorts,
+    ifaces,
     devices: [
       dev('fw-borda-01', 'kentik-firewall', '172.16.0.1', 'Matriz SP'),
       dev('rt-core-01', 'kentik-router', '172.16.0.2', 'Matriz SP'),

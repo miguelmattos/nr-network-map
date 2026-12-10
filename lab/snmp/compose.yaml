@@ -1,0 +1,64 @@
+# Rede on-prem simulada: 6 agentes snmpsim (um IP cada) + ktranslate (NPM da New Relic) fazendo o polling.
+# Rodado pelo lab/wsl/up.sh com LAB_STATE=/root/.nr-lab (dados .snmprec, snmp-base.yaml e chave ficam lá, fora do repo).
+name: nr-lab-snmp
+
+networks:
+  snmplab:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+x-agent: &agent
+  image: nr-lab/snmpsim:local
+  build: { context: ., dockerfile: snmpsim/Dockerfile }
+  restart: unless-stopped
+  mem_limit: 96m
+
+services:
+  fw-edge:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/fw-edge:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.11 } }
+  rtr-core:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/rtr-core:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.12 } }
+  sw-core:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/sw-core:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.13 } }
+  sw-acc-01:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/sw-acc-01:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.14 } }
+  sw-acc-02:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/sw-acc-02:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.15 } }
+  srv-app01:
+    <<: *agent
+    volumes: ["${LAB_STATE}/snmpsim/srv-app01:/data:ro"]
+    networks: { snmplab: { ipv4_address: 172.30.0.16 } }
+
+  ktranslate:
+    image: kentik/ktranslate:v2
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on: [fw-edge, rtr-core, sw-core, sw-acc-01, sw-acc-02, srv-app01]
+    environment:
+      NEW_RELIC_API_KEY: ${NEW_RELIC_LICENSE_KEY:?defina com lab/wsl/set-license.sh}
+    volumes:
+      - ${LAB_STATE}/snmp-base.yaml:/snmp-base.yaml
+      - ./profiles:/etc/ktranslate/profiles/kentik_snmp/zz_lab:ro
+    # Rede do host (do WSL), como na documentação da New Relic: alcança 172.30.0.x pela bridge e não usa o DNS
+    # interno do Docker, que daria aos aparelhos nomes "nr-lab-snmp-...snmplab." no lugar do sysName.
+    network_mode: host
+    command:
+      - -snmp=/snmp-base.yaml
+      - -nr_account_id=${NR_ACCOUNT_ID}
+      - -metrics=jchf
+      - -tee_logs=true
+      - -service_name=snmp
+      - -snmp_discovery_on_start=true
+      - -snmp_discovery_min=180
+      - nr1.snmp

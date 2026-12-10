@@ -1,0 +1,34 @@
+# LLDP para os perfis do laboratório (usado via "extends").
+# O lldp-mib.yml oficial só consulta a tabela a cada 1 h (poll_time_sec: 3600) e manda o nome do vizinho como valor;
+# aqui a tabela é consultada a cada polling e os campos de texto viram atributos (metric_tags) da métrica
+# kentik.snmp.lldpRemChassisIdSubtype, que é o que o nr-network-map lê para desenhar as ligações.
+metrics:
+  - MIB: LLDP-MIB
+    table:
+      OID: 1.0.8802.1.1.2.1.4.1
+      name: lldpRemTable
+    symbols:
+      - OID: 1.0.8802.1.1.2.1.4.1.1.4
+        name: lldpRemChassisIdSubtype
+    metric_tags:
+      - column:
+          OID: 1.0.8802.1.1.2.1.4.1.1.9
+          name: lldpRemSysName
+      - column:
+          OID: 1.0.8802.1.1.2.1.4.1.1.7
+          name: lldpRemPortId
+      - column:
+          OID: 1.0.8802.1.1.2.1.4.1.1.8
+          name: lldpRemPortDesc
+  # Porta local de cada vizinho (mesmo índice lldpRemLocalPortNum = lldpLocPortNum)
+  - MIB: LLDP-MIB
+    table:
+      OID: 1.0.8802.1.1.2.1.3.7
+      name: lldpLocPortTable
+    symbols:
+      - OID: 1.0.8802.1.1.2.1.3.7.1.2
+        name: lldpLocPortIdSubtype
+    metric_tags:
+      - column:
+          OID: 1.0.8802.1.1.2.1.3.7.1.3
+          name: lldpLocPortId

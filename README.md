@@ -78,12 +78,103 @@ Dicas (aprendidas na primeira execução):
   O app usa `K8sNodeSample`, `K8sPodSample` (inclui `label.*`), `K8sServiceSample` (inclui `selector.*`) e `K8sNamespaceSample`.
 - **SNMP on-prem:** rode o `ktranslate` (guided install "Network monitoring" → SNMP) com um `snmp-base.yaml` listando
   as faixas de IP para discovery (`discovery.cidrs`) e as credenciais SNMP (de preferência v3, guardadas fora do repositório).
-  Habilite a coleta LLDP no perfil para ganhar as ligações físicas.
+  Para ganhar as ligações físicas, estenda o perfil dos aparelhos com a coleta LLDP no formato de `lab/snmp/profiles/lab-lldp.yml`
+  (ver "O que o lab ensinou").
+
+## Laboratório local
+
+Para ter **dados reais** sem um cluster nem uma rede de verdade, a pasta [`lab/`](lab) monta tudo numa máquina Windows 11
+(testado com PowerShell 5.1, 16 vCPU / 24 GB):
+
+| Peça | Como | O que gera no NRDB |
+|---|---|---|
+| WSL2 + Ubuntu 24.04 | `wsl --install`; Docker Engine, kind, kubectl e helm instalados dentro do Ubuntu por `lab/wsl/bootstrap.sh` (fontes oficiais, com checksum) | |
+| Cluster **kind `lab-local`** (1 control-plane + 1 worker) | `lab/k8s/kind-config.yaml` | `K8sNodeSample` |
+| Traefik + loja de exemplo | namespace `loja`: deployments `web` (2), `api` (2), `cache` (1) com `app=`, um Service cada e o Ingress `loja-ingress` (`/` → web, `/api` → api) | `K8sPodSample`, `K8sServiceSample`, `K8sNamespaceSample` |
+| `newrelic/nri-bundle` | `lab/k8s/nri-values.yaml` (`lowDataMode`, cluster `lab-local`, chave via Secret) | os `K8s*Sample` acima |
+| 6 agentes **snmpsim** | `lab/snmp/topology.json` → `.snmprec` (system, IF-MIB com contadores crescentes, LLDP-MIB nos dois lados de cada link): `fw-edge`, `rtr-core`, `sw-core`, `sw-acc-01`, `sw-acc-02`, `srv-app01` em 172.30.0.11–16 | |
+| **ktranslate** (`kentik/ktranslate:v2`) | `lab/snmp/compose.yaml`; discovery em 172.30.0.0/27 grava os aparelhos no `snmp-base.yaml` local; perfis do lab em `lab/snmp/profiles/` (os perfis Cisco/Fortinet oficiais não coletam LLDP) | `Metric` com `instrumentation.provider='kentik'` |
+
+O ingress-nginx foi aposentado pelo projeto Kubernetes em 2026; por isso o lab usa Traefik.
+
+### Subir
+
+Uma vez só (precisa de administrador e de **um reinício** do Windows para o Virtual Machine Platform):
+
+```powershell
+winget install --id Microsoft.WSL --source winget
+wsl --install --no-distribution
+```
+
+Depois do reinício:
+
+```powershell
+wsl --install Ubuntu-24.04 --no-launch
+```
+
+```powershell
+wsl -d Ubuntu-24.04 -u root -- bash lab/wsl/bootstrap.sh
+```
+
+```powershell
+wsl -d Ubuntu-24.04 -u root -- bash lab/wsl/set-license.sh
+```
+
+O `set-license.sh` pede a **INGEST - LICENSE** key (40 caracteres, termina em `NRAL`; uma User key `NRAK-` é recusada com 403)
+e guarda tudo **fora do repositório**, em `/root/.nr-lab/env` dentro do WSL (modo 600):
+`NEW_RELIC_LICENSE_KEY`, `NR_ACCOUNT_ID` (3557094), `NR_CLUSTER_NAME` (`lab-local`) e `SNMP_COMMUNITY` (aleatória, só do lab).
+Ficam ali também os `.snmprec` gerados e o `snmp-base.yaml` preenchido pelo discovery.
+
+Daí em diante, para subir (ou religar depois de reiniciar o PC):
+
+```powershell
+.\lab\up.ps1
+```
+
+`.\lab\up.ps1 k8s` ou `.\lab\up.ps1 snmp` sobem só uma parte. O script deixa um `sleep infinity` oculto no WSL para a VM não desligar sozinha.
+Em uns 2 minutos os dados aparecem:
+
+```sql
+FROM Metric SELECT uniques(device_name) WHERE instrumentation.provider = 'kentik' SINCE 30 minutes ago
+FROM K8sPodSample SELECT uniqueCount(podName) WHERE clusterName = 'lab-local' SINCE 10 minutes ago FACET namespaceName
+```
+
+### Derrubar
+
+```powershell
+.\lab\down.ps1
+```
+
+Apaga o cluster kind e os containers SNMP e encerra o Ubuntu. Os arquivos locais em `/root/.nr-lab` ficam;
+`.\lab\down.ps1 -Purge` apaga também esses. Para liberar toda a memória da VM: `wsl --shutdown`.
+
+### Custo de recursos
+
+Medido em dez/2026:
+
+- **Máquina:** com tudo rodando, o WSL usa cerca de 2,2 GB de RAM (o limite padrão é metade da RAM do PC) e quase nada de CPU parado.
+  São 2 nós kind (~1,4 GB), 22 pods, o ktranslate (~100 MB) e 6 agentes snmpsim (~28 MB cada). Disco: ~6,5 GB (imagens e volumes do kind).
+- **New Relic:** ~8,7 MB a cada 15 min (6,2 MB do `nri-bundle` em `lowDataMode` + 2,5 MB do ktranslate com polling de 60 s),
+  ou ~0,8 GB/dia se ficar ligado direto: cerca de 25 GB/mês, um quarto da franquia gratuita de 100 GB. Derrube o lab quando não estiver usando.
+
+### O que o lab ensinou (vale para redes reais)
+
+- A coleta precisa da **INGEST - LICENSE** key; a User key (`NRAK-`) é recusada pelo ktranslate e pelo `nri-bundle` com 403.
+- Rode o ktranslate com **`network_mode: host`** (ou `--net=host`). Na rede do Docker, o discovery pega o nome reverso do DNS do Docker
+  (`nr-lab-snmp-sw-core-1.nr-lab-snmp_snmplab.`) em vez do `sysName`, e cada novo discovery duplica os aparelhos.
+- O container do ktranslate roda como uid 1000 e reescreve o `snmp-base.yaml`: o arquivo montado precisa ser dele.
+- **LLDP:** os perfis oficiais da maioria dos fabricantes não coletam a `lldpRemTable`, e o `lldp-mib.yml` genérico só a consulta de hora em hora.
+  O mapa espera o formato de [`lab/snmp/profiles/lab-lldp.yml`](lab/snmp/profiles/lab-lldp.yml) (nome do vizinho e portas como `metric_tags`);
+  numa rede real, estenda os perfis dos seus aparelhos com ele.
+- Atributos que o app lê do ktranslate: `device_name`, `src_addr`, `provider`, `SysDescr`, `SysObjectID`, `SysLocation`, `if_Speed`/`if_interface_name`,
+  `lldpRemSysName`/`lldpRemPortId`/`lldpLocPortId` com `Index`. `tags.site` só existe se o aparelho tiver `user_tags: {site: ...}` no `snmp-base.yaml`
+  (sem isso, tudo cai no site "On-prem").
+- O `nri-bundle` padrão não coleta **Ingress**: o Ingress do lab existe no cluster, mas a ligação ingress → service continua vindo só do exemplo.
 
 ## Próximas etapas
 
-1. **Validar com dados reais** de um cluster e de um ktranslate, e ajustar os nomes de atributo das consultas
-   (principalmente LLDP: `lldpRemSysName`, `lldpRemPortId`, que dependem do perfil SNMP).
+1. **Validar numa rede real**: as consultas já foram conferidas com o laboratório local (ver "Laboratório local");
+   falta testar com aparelhos de verdade e com o CDP (Cisco), que usa outra tabela.
 2. **Ingress real:** a integração padrão não coleta Ingress. Opções: entidades `K8S_INGRESS`/eventos do kube-state-metrics
    via Prometheus (`kube_ingress_info`, `kube_ingress_path`) ou um pequeno coletor que lê a API e grava `K8sIngressSample` customizado.
 3. **Relacionamentos do NerdGraph:** usar `entitySearch` + `relatedEntities` para status de alerta (`alertSeverity`),

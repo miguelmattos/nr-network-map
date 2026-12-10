@@ -1,0 +1,85 @@
+# Cargas de exemplo do laboratório: namespace "loja" com 3 deployments (labels app=),
+# um Service por deployment e um Ingress (classe traefik) roteando / -> web e /api -> api.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loja
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: loja, labels: { app: web } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web, tier: frontend } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.29-alpine
+          ports: [{ containerPort: 80 }]
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, namespace: loja, labels: { app: api } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api, tier: backend } }
+    spec:
+      containers:
+        - name: echo
+          image: hashicorp/http-echo:1.0
+          args: ["-text=api da loja (lab-local)", "-listen=:5678"]
+          ports: [{ containerPort: 5678 }]
+          resources: { requests: { cpu: 10m, memory: 8Mi }, limits: { memory: 32Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: cache, namespace: loja, labels: { app: cache } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: cache } }
+  template:
+    metadata: { labels: { app: cache, tier: data } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          ports: [{ containerPort: 6379 }]
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: web, namespace: loja }
+spec:
+  selector: { app: web }
+  ports: [{ name: http, port: 80, targetPort: 80 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api, namespace: loja }
+spec:
+  selector: { app: api }
+  ports: [{ name: http, port: 80, targetPort: 5678 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: cache, namespace: loja }
+spec:
+  selector: { app: cache }
+  ports: [{ name: redis, port: 6379, targetPort: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: loja-ingress, namespace: loja }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: loja.lab.local
+      http:
+        paths:
+          - { path: /api, pathType: Prefix, backend: { service: { name: api, port: { number: 80 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: web, port: { number: 80 } } } }

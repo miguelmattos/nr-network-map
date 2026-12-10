@@ -4,3 +4,12 @@ dist/
 *.log
 .env*
 tmp/
+
+# Laboratório local (lab/): os segredos ficam FORA do repositório, em /root/.nr-lab dentro do WSL
+# (env com NEW_RELIC_LICENSE_KEY, NR_ACCOUNT_ID, NR_CLUSTER_NAME e SNMP_COMMUNITY; snmpsim/*.snmprec; snmp-base.yaml do discovery).
+# Se copiar algum deles para cá por engano, estes padrões evitam o commit:
+lab/**/env
+lab/**/*.env
+lab/**/snmp-base.yaml
+lab/**/*.snmprec
+lab/local/

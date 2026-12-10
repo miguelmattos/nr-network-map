@@ -1,0 +1,11 @@
+# Switches simulados do laboratório (ver lab-router.yml).
+extends:
+  - system-mib.yml
+  - if-mib.yml
+  - lab-lldp.yml
+
+provider: kentik-switch
+
+sysobjectid:
+  - 1.3.6.1.4.1.9.1.2686   # sw-core (lab)
+  - 1.3.6.1.4.1.9.1.2687   # sw-acc-01, sw-acc-02 (lab)

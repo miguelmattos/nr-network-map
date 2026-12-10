@@ -1,0 +1,30 @@
+# Valores do newrelic/nri-bundle para o laboratório (sem segredos).
+# A license key vem do Secret "newrelic-license" (chave "license"), criado pelo up.sh a partir de /root/.nr-lab/env.
+global:
+  cluster: lab-local            # sobrescrito por --set global.cluster=$NR_CLUSTER_NAME
+  customSecretName: newrelic-license
+  customSecretLicenseKey: license
+  lowDataMode: true             # intervalos maiores = menos ingest
+
+newrelic-infrastructure:
+  enabled: true
+  privileged: true
+  controlPlane:
+    enabled: false              # kind: control plane não é o foco do mapa e gera erros de scrape
+
+kube-state-metrics:
+  enabled: true                 # necessário para K8sServiceSample, K8sNamespaceSample, K8sDeploymentSample
+
+nri-kube-events:
+  enabled: true
+
+nri-metadata-injection:
+  enabled: false
+newrelic-prometheus-agent:
+  enabled: false
+newrelic-logging:
+  enabled: false
+newrelic-pixie:
+  enabled: false
+k8s-agents-operator:
+  enabled: false

@@ -1,0 +1,14 @@
+# Traefik (chart traefik/traefik) como ingress controller do laboratório.
+# (o ingress-nginx foi aposentado pelo projeto Kubernetes em 2026)
+# NodePort 30080 -> mapeado pelo kind para localhost:8080 dentro do WSL.
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    nodePort: 30080
+ingressClass:
+  isDefaultClass: true
+resources:
+  requests: { cpu: 20m, memory: 48Mi }
+  limits: { memory: 160Mi }

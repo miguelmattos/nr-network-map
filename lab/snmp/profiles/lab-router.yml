@@ -1,0 +1,13 @@
+# Perfis SNMP do laboratório para o ktranslate (montados em /etc/ktranslate/profiles/kentik_snmp/zz_lab).
+# Os perfis oficiais Cisco/Fortinet não estendem lldp-mib.yml; estes sim, para o mapa ganhar as ligações LLDP.
+# Cada arquivo casa só com o sysObjectID dos aparelhos simulados (OIDs que nenhum perfil oficial usa).
+# Este é o roteador; lab-switch.yml e lab-firewall.yml seguem o mesmo formato.
+extends:
+  - system-mib.yml
+  - if-mib.yml
+  - lab-lldp.yml
+
+provider: kentik-router
+
+sysobjectid:
+  - 1.3.6.1.4.1.9.1.2685   # rtr-core (lab)
