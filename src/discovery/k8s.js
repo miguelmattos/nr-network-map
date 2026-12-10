@@ -13,7 +13,34 @@ export const K8S_QUERIES = {
   podLabels: `SELECT * FROM K8sPodSample SINCE 2 minutes ago LIMIT MAX`,
   services: `SELECT * FROM K8sServiceSample SINCE 10 minutes ago LIMIT MAX`,
   namespaces: `SELECT latest(timestamp) AS ts, latest(status) AS status FROM K8sNamespaceSample FACET clusterName, namespaceName ${WINDOW} LIMIT MAX`,
+  // Ingress: o nrk8s não coleta. Vem do kube-state-metrics (kube_ingress_path) enviado pelo newrelic-prometheus-agent
+  // do nri-bundle (ver lab/k8s/nri-values.yaml). Uma linha por ingress × service de destino.
+  ingresses: `SELECT latest(timestamp) AS ts, latest(host) AS host, uniques(path) AS paths FROM Metric WHERE metricName = 'kube_ingress_path' FACET cluster_name, namespace, ingress, service_name ${WINDOW} LIMIT MAX`,
 };
+
+// Junta as linhas de kube_ingress_path (facet cluster, ns, ingress, service) num registro por ingress.
+// Linhas já agrupadas ({ clusterName, namespaceName, ingressName, backends }) passam direto (mock).
+function groupIngresses(rows) {
+  const out = new Map();
+  (rows || []).forEach(r => {
+    if (!Array.isArray(r.facet)) {
+      if (r.clusterName && r.namespaceName && r.ingressName) out.set(ids.ing(r.clusterName, r.namespaceName, r.ingressName), { ...r, routes: r.routes || [] });
+      return;
+    }
+    const [clusterName, namespaceName, ingressName, svc] = r.facet;
+    if (!clusterName || !namespaceName || !ingressName) return;
+    const key = ids.ing(clusterName, namespaceName, ingressName);
+    if (!out.has(key)) out.set(key, { clusterName, namespaceName, ingressName, timestamp: r.ts, host: r.host, backends: [], routes: [] });
+    const ing = out.get(key);
+    if ((r.ts || 0) > (ing.timestamp || 0)) ing.timestamp = r.ts;
+    if (!ing.host && r.host) ing.host = r.host;
+    if (svc && !ing.backends.includes(svc)) {
+      ing.backends.push(svc);
+      [].concat(r.paths || []).forEach(p => ing.routes.push(`${p} → ${svc}`)); // uniques() pode vir lista ou texto
+    }
+  });
+  return [...out.values()];
+}
 
 const prefixed = (row, prefix) => {
   const out = {};
@@ -144,11 +171,14 @@ export function buildK8sGraph(raw, { now = Date.now(), sample = false } = {}) {
       });
     });
 
-  // Ingress (a integração padrão não coleta; vem do mock ou de uma fonte futura)
-  (raw.ingresses || []).forEach(r => {
+  // Ingress -> services (kube_ingress_path; ver K8S_QUERIES.ingresses)
+  groupIngresses(raw.ingresses).forEach(r => {
     const parent = namespace(r.clusterName, r.namespaceName);
     const id = ids.ing(r.clusterName, r.namespaceName, r.ingressName);
-    add({ id, name: r.ingressName, kind: 'Ingress', cat: 'ingress', parent, ip: r.host, status: statusFromAge(r.timestamp, now), attrs: { Host: r.host } });
+    add({
+      id, name: r.ingressName, kind: 'Ingress', cat: 'ingress', parent, ip: r.host, status: statusFromAge(r.timestamp, now),
+      attrs: { Host: r.host, Rotas: r.routes.length ? r.routes.sort().join(', ') : undefined },
+    });
     (r.backends || []).forEach(svc => {
       const t = ids.svc(r.clusterName, r.namespaceName, svc);
       if (nodes.has(t)) edges.push({ id: `rt:${id}>${t}`, source: id, target: t, kind: 'routes' });

@@ -19,6 +19,20 @@ assert.equal(status('k8s:pod:demo-prod-sp:batch:relatorio-28511-q'), 'offline', 
 assert.equal(s.nodes.filter(n => !n.isGroup).length, 14);
 assert.equal(cnt(s, 'link'), 13, 'um link por par LLDP');
 
+// Ingress no formato real: kube_ingress_path com FACET cluster_name, namespace, ingress, service_name
+const t0 = Date.now();
+const k8sLab = buildK8sGraph({
+  services: ['web', 'api', 'cache'].map(n => ({ timestamp: t0, clusterName: 'lab-local', namespaceName: 'loja', serviceName: n, 'selector.app': n })),
+  ingresses: [
+    { facet: ['lab-local', 'loja', 'loja-ingress', 'api'], ts: t0, host: 'loja.lab.local', paths: ['/api'] },
+    { facet: ['lab-local', 'loja', 'loja-ingress', 'web'], ts: t0, host: 'loja.lab.local', paths: ['/'] },
+  ],
+});
+const ing = k8sLab.nodes.find(n => n.id === 'k8s:ing:lab-local:loja:loja-ingress');
+assert.ok(ing, 'um nó por ingress');
+assert.equal(ing.attrs.Rotas, '/ → web, /api → api');
+assert.deepEqual(k8sLab.edges.filter(e => e.kind === 'routes').map(e => e.target).sort(), ['k8s:svc:lab-local:loja:api', 'k8s:svc:lab-local:loja:web']);
+
 const fw = s.edges.find(e => e.id === 'lldp:fw-borda-01|rt-core-01');
 assert.equal(fw.label, 'port2 ↔ Gi0/0 · 10G', 'porta local via lldpLocPortId + velocidade via if_Speed');
 

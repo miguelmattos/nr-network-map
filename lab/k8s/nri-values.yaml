@@ -20,8 +20,26 @@ nri-kube-events:
 
 nri-metadata-injection:
   enabled: false
+# Ingress: o nrk8s não coleta. O agente Prometheus do bundle lê do kube-state-metrics só
+# kube_ingress_info e kube_ingress_path (host, path, service_name) -> Metric no NRDB, que o mapa usa para ingress -> service.
+# Sem descoberta geral de pods (kubernetes.jobs vazio) para não aumentar o ingest.
 newrelic-prometheus-agent:
-  enabled: false
+  enabled: true
+  # o lowDataMode deste agente descarta tudo que começa com kube_ no envio; aqui o job já filtra para 2 métricas
+  lowDataMode: false
+  config:
+    kubernetes:
+      jobs: []
+    static_targets:
+      jobs:
+        - job_name: ksm-ingress
+          targets:
+            - newrelic-bundle-kube-state-metrics.newrelic.svc:8080
+          scrape_interval: 60s
+          extra_metric_relabel_config:
+            - source_labels: [__name__]
+              regex: "kube_ingress_info|kube_ingress_path"
+              action: keep
 newrelic-logging:
   enabled: false
 newrelic-pixie:

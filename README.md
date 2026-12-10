@@ -76,6 +76,10 @@ Dicas (aprendidas na primeira execução):
 
 - **Kubernetes:** instale o bundle oficial (`helm install newrelic-bundle newrelic/nri-bundle ...`) pelo guided install do New Relic.
   O app usa `K8sNodeSample`, `K8sPodSample` (inclui `label.*`), `K8sServiceSample` (inclui `selector.*`) e `K8sNamespaceSample`.
+  O nrk8s **não coleta Ingress**: para a ligação ingress → service, ligue o `newrelic-prometheus-agent` do bundle com um job que lê
+  só `kube_ingress_info|kube_ingress_path` do kube-state-metrics e `lowDataMode: false` nesse agente (o modo econômico dele descarta
+  tudo que começa com `kube_`). Exemplo pronto em [`lab/k8s/nri-values.yaml`](lab/k8s/nri-values.yaml); o app lê
+  `kube_ingress_path` (`cluster_name`, `namespace`, `ingress`, `host`, `path`, `service_name`).
 - **SNMP on-prem:** rode o `ktranslate` (guided install "Network monitoring" → SNMP) com um `snmp-base.yaml` listando
   as faixas de IP para discovery (`discovery.cidrs`) e as credenciais SNMP (de preferência v3, guardadas fora do repositório).
   Para ganhar as ligações físicas, estenda o perfil dos aparelhos com a coleta LLDP no formato de `lab/snmp/profiles/lab-lldp.yml`
@@ -91,7 +95,7 @@ Para ter **dados reais** sem um cluster nem uma rede de verdade, a pasta [`lab/`
 | WSL2 + Ubuntu 24.04 | `wsl --install`; Docker Engine, kind, kubectl e helm instalados dentro do Ubuntu por `lab/wsl/bootstrap.sh` (fontes oficiais, com checksum) | |
 | Cluster **kind `lab-local`** (1 control-plane + 1 worker) | `lab/k8s/kind-config.yaml` | `K8sNodeSample` |
 | Traefik + loja de exemplo | namespace `loja`: deployments `web` (2), `api` (2), `cache` (1) com `app=`, um Service cada e o Ingress `loja-ingress` (`/` → web, `/api` → api) | `K8sPodSample`, `K8sServiceSample`, `K8sNamespaceSample` |
-| `newrelic/nri-bundle` | `lab/k8s/nri-values.yaml` (`lowDataMode`, cluster `lab-local`, chave via Secret) | os `K8s*Sample` acima |
+| `newrelic/nri-bundle` | `lab/k8s/nri-values.yaml` (`lowDataMode`, cluster `lab-local`, chave via Secret; agente Prometheus só para Ingress) | os `K8s*Sample` acima e `Metric` `kube_ingress_path` |
 | 6 agentes **snmpsim** | `lab/snmp/topology.json` → `.snmprec` (system, IF-MIB com contadores crescentes, LLDP-MIB nos dois lados de cada link): `fw-edge`, `rtr-core`, `sw-core`, `sw-acc-01`, `sw-acc-02`, `srv-app01` em 172.30.0.11–16 | |
 | **ktranslate** (`kentik/ktranslate:v2`) | `lab/snmp/compose.yaml`; discovery em 172.30.0.0/27 grava os aparelhos no `snmp-base.yaml` local; perfis do lab em `lab/snmp/profiles/` (os perfis Cisco/Fortinet oficiais não coletam LLDP) | `Metric` com `instrumentation.provider='kentik'` |
 
@@ -169,14 +173,16 @@ Medido em dez/2026:
 - Atributos que o app lê do ktranslate: `device_name`, `src_addr`, `provider`, `SysDescr`, `SysObjectID`, `SysLocation`, `if_Speed`/`if_interface_name`,
   `lldpRemSysName`/`lldpRemPortId`/`lldpLocPortId` com `Index`. `tags.site` só existe se o aparelho tiver `user_tags: {site: ...}` no `snmp-base.yaml`
   (sem isso, tudo cai no site "On-prem").
-- O `nri-bundle` padrão não coleta **Ingress**: o Ingress do lab existe no cluster, mas a ligação ingress → service continua vindo só do exemplo.
+- O `nri-bundle` padrão não coleta **Ingress**. O lab liga o `newrelic-prometheus-agent` com um único job no kube-state-metrics
+  (`kube_ingress_info|kube_ingress_path`, a cada 60 s, sem descoberta de pods): ~33 MB de RAM e ~2,5 MB/dia de ingest.
+  O `lowDataMode` desse agente precisa ficar `false`, senão ele descarta as métricas `kube_*` no envio.
 
 ## Próximas etapas
 
 1. **Validar numa rede real**: as consultas já foram conferidas com o laboratório local (ver "Laboratório local");
    falta testar com aparelhos de verdade e com o CDP (Cisco), que usa outra tabela.
-2. **Ingress real:** a integração padrão não coleta Ingress. Opções: entidades `K8S_INGRESS`/eventos do kube-state-metrics
-   via Prometheus (`kube_ingress_info`, `kube_ingress_path`) ou um pequeno coletor que lê a API e grava `K8sIngressSample` customizado.
+2. **Ingress além do básico:** ingress → service já vem do `kube_ingress_path` (ver Coletores). Faltam o backend padrão
+   (`defaultBackend`, que não gera `kube_ingress_path`), TLS (`kube_ingress_tls`) e recursos da Gateway API (HTTPRoute).
 3. **Relacionamentos do NerdGraph:** usar `entitySearch` + `relatedEntities` para status de alerta (`alertSeverity`),
    link para a entidade no NR One e ligações que a plataforma já sintetiza (ex.: APM → pod, host → switch).
 4. **Fluxos (NetFlow/sFlow via ktranslate):** espessura das arestas por tráfego e top talkers no painel.
